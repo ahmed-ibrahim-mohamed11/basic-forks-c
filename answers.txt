@@ -3,29 +3,28 @@ Basic forks and C Style Development
 Name: Ahmed Ibrahim
 
 
-1) Lab 5 examples
+Part 1 - Lab 5 examples
+
 
 Exercise 1 - fork() (process_creation.c)
 
-fork() makes a new process that is a copy of the one that called it. The old one is the parent and the new one is the child, and both of them continue from the line after fork().
-fork() returns 0 in the child, returns the child's PID in the parent, and returns -1 if it fails. That's why the if statement prints a different message in each process. getpid() gives the PID of the current process.
+In this program we use fork() to make a new process. When fork() runs, the process gets copied, so now we have two processes running the same code, the parent (the original one) and the child (the copy). Both of them continue from the line right after fork().
 
+To know which one is which we check what fork() returned. In the child it returns 0, in the parent it returns the PID of the child, and if something went wrong it returns -1. So each process goes into a different part of the if and prints its own message with getpid().
+
+I compiled and ran it like this:
 gcc process_creation.c -o process_creation
 ./process_creation
 
-My output was two lines, one from the parent and one from the child:
-This is the parent process. PID: <parent pid>
-This is the child process. PID: <child pid>
-
-The child's PID is usually the parent's PID + 1. The PID numbers change every time I run it, and sometimes the child prints first, it depends on which one the CPU runs first.
+I got two lines, one says "This is the parent process" and the other says "This is the child process", each one with its PID. The child PID was the parent PID + 1. The numbers are different every time I run it, and the order can change too because it depends on which process the CPU runs first.
 
 
-Exercise 2 - background process
+Exercise 2 - running a process in the background
 
 sleep 300 &
 jobs
 
-sleep 300 waits for 300 seconds. The & makes it run in the background so I can still use the terminal. jobs shows the processes running in the background, it showed sleep 300 as Running.
+sleep 300 just waits 300 seconds and does nothing. Normally the terminal would be stuck until it finishes, but the & puts it in the background so I can keep typing. When I typed jobs it showed me the sleep process and that it's Running.
 
 
 Exercise 3 - stopping a process
@@ -34,83 +33,71 @@ ps aux | grep sleep
 kill <PID>
 ps aux | grep sleep
 
-ps aux shows all the running processes and grep sleep shows only the line with sleep in it. I took the PID from the second column and used kill to end the process. When I ran ps aux | grep sleep again the sleep process was not there anymore, only the grep line.
-kill sends a signal called SIGTERM to the process. If it doesn't stop you can use kill -9 which forces it.
+ps aux lists every process on the system, it's a long list so I used grep sleep to only show the sleep one. The PID is the number in the second column. Then I used kill with that PID and it ended the process. When I checked again with ps aux | grep sleep it was gone, only the grep command itself showed up.
+
+kill by default sends SIGTERM which asks the process to stop. If a process doesn't stop with it you can use kill -9 and that kills it by force.
 
 
-Exercise 4 - pause and resume
+Exercise 4 - pausing and resuming
 
 kill -STOP <PID>
 kill -CONT <PID>
 
--STOP pauses the process, it stays in memory but it doesn't run. jobs shows it as Stopped and in ps its state becomes T.
--CONT makes it continue from where it stopped and it goes back to Running. It's like pressing Ctrl+Z and then typing bg.
+kill can send other signals not just kill the process. -STOP pauses it, the process is still there but it's not running anymore, jobs showed it as Stopped and in ps the state letter became T. Then -CONT made it continue from where it stopped and it went back to Running. It's the same idea as pressing Ctrl+Z on a program and then typing bg.
 
 
-Exercise 5 - Linker (file1.c and file2.c)
+Exercise 5 - the linker (file1.c and file2.c)
 
-file1.c has the code of hello(). file2.c only has void hello(); and main() calls it. When file2.c is compiled the compiler doesn't know where hello() is, so the linker is the one that finds it in file1 and connects them.
+Here the code is split into two files. file1.c has the hello() function, and file2.c has main() which calls hello() but only has the declaration void hello(); at the top, not the actual code. So when file2.c gets compiled the compiler doesn't know where hello() is, it just trusts it exists. The one that actually finds hello() in file1 and connects the two together is the linker.
 
 gcc file1.c file2.c -o output_program
 ./output_program
-Output: Hello from file1!
+and it printed: Hello from file1!
 
-In the makefile I compiled every file to a .o first and then linked them so you can see the linking step on its own:
-gcc -c file1.c
-gcc -c file2.c
-gcc file1.o file2.o -o output_program
+In my makefile I did it in steps so the linking part is clear. First each file is compiled alone into a .o file (gcc -c file1.c and gcc -c file2.c), then gcc file1.o file2.o -o output_program links them into one program.
 
-Modifying a file:
-I changed the message in file1.c and ran make again. Only file1.c was compiled again, file2.o didn't change, then it was linked again and the new message showed. I didn't need to change anything in main.
+For the task, I changed the message inside file1.c and ran make again. Only file1.c got recompiled, file2.o stayed the same, and then they were linked again and the program printed the new message. I didn't touch main at all.
 
-I also tried compiling file2.c alone and got this error:
+I also tried compiling file2.c by itself without file1.c and it gave me this error:
 undefined reference to `hello'
 collect2: error: ld returned 1 exit status
-The error is from ld which is the linker, because it couldn't find hello().
+ld is the linker, so this error happens at the linking step because it couldn't find hello() anywhere.
 
 
-Exercise 6 - Loader (simple_program.c)
+Exercise 6 - the loader (simple_program.c)
 
 gcc simple_program.c -o simple_program
 ldd simple_program
 
-My output showed 3 libraries:
+ldd shows the shared libraries that the program needs when it runs. For this program it showed 3:
+
 linux-vdso.so.1
 libc.so.6 => /lib/x86_64-linux-gnu/libc.so.6
 /lib64/ld-linux-x86-64.so.2
-(each one has a memory address next to it in brackets)
 
-The shared libraries that get loaded:
-- libc.so.6 is the C standard library, printf is inside it. It isn't inside my program, it gets loaded when the program runs.
-- ld-linux-x86-64.so.2 is the dynamic loader, it's the one that loads libc into memory.
-- linux-vdso.so.1 is a small library from the kernel that is added to every process to make some system calls faster. It doesn't have a file so there is no path next to it.
-The addresses in the brackets change every time I run ldd, because Linux loads the libraries at random addresses for security.
+libc.so.6 is the standard C library and printf is inside it. It's not copied into my program, it gets loaded when the program starts.
+ld-linux-x86-64.so.2 is the dynamic loader, this is the one that loads libc into memory and connects printf to my program.
+linux-vdso.so.1 is a small library the kernel adds to every process to make some system calls faster. It's not a real file on the disk, that's why it has no path.
 
-
-2) Job of the Linker
-
-When gcc compiles a .c file it gives an object file (.o). The object file isn't a full program, for example file2.o calls hello() but doesn't know where it is.
-The linker takes all the object files and the libraries and makes them one executable file. It does:
-- connects every function call to the place where the function is written (if it can't find it you get undefined reference)
-- fixes the memory addresses after putting all the files together
-- adds the libraries. Static libraries get copied into the program, shared libraries like libc only get written as "needed" and get loaded when the program runs
-- makes the final executable file
+Each one also had an address in brackets next to it, and these change every time I run ldd because Linux loads libraries at random addresses for security.
 
 
-3) Job of the Loader
+Part 2 - What is the job of the Linker?
 
-The loader is part of the operating system. When I run a program like ./simple_program the loader takes the file from the disk and puts it in memory so it can run. It does:
-- checks the file is a real executable
-- makes memory for the process and loads the code and the data into it
-- makes the stack and puts the arguments (argc, argv) on it
-- loads the shared libraries the program needs like libc (this is done by ld-linux which we saw in ldd)
-- starts the program from its first instruction which then calls main
+When gcc compiles a .c file the result is an object file (.o). This file has machine code but it's not a complete program yet. Like file2.o, it calls hello() but has no idea where hello() is.
 
-So the linker makes the executable file and the loader runs it.
+The linker takes all the .o files and the libraries and puts them together into one executable. While doing that it connects every function call with where that function is actually written. If it can't find a function you get the "undefined reference" error, like what happened with file2.c alone. It also fixes the memory addresses after putting all the files together, because each .o was compiled on its own. For libraries, static ones get copied inside the program, but shared ones like libc are not copied, the linker just notes that the program needs them and they get loaded later when it runs. At the end it gives us the final executable file.
 
 
-4) Makefile
+Part 3 - What is the job of the Loader?
 
-make - compiles all the programs
-make run - runs all the programs and ldd
-make clean - deletes the compiled files
+The loader is part of the operating system. Its job is to take the program from the disk and put it in memory so it can actually run. When I type ./simple_program the loader checks that the file is a valid executable, makes space in memory for the process and loads the code and data into it, and sets up the stack with the arguments (argc and argv). Then the shared libraries the program needs get loaded too, like libc, and that part is done by ld-linux which we saw in the ldd output. After everything is ready it starts the program and main gets called.
+
+So basically the linker builds the executable file, and the loader is what runs it.
+
+
+Part 4 - Makefile
+
+make        compiles all the programs
+make run    runs all of them and runs ldd on simple_program
+make clean  deletes the compiled files and the .o files
